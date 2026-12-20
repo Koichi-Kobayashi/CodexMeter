@@ -26,6 +26,8 @@ Place `CodexMeter.exe` in a local folder and run it. On first launch, the widget
 | Left-click the system tray icon | Shows or hides the widget. |
 | Right-click the system tray icon | Opens the menu, where you can turn off click-through, reset the window position, or quit. |
 
+In **Settings → Widget numbers**, choose comma-separated counts (`1,234,567`) or abbreviations (`1.23M`). New installations use commas. Updates keep your saved preference. The details window and chart tooltips always show full counts with commas.
+
 By default, closing the widget leaves Codex Meter running in the system tray. Choose **Quit** from the tray menu to exit completely.
 
 **Start at login** is off by default. When you enable it, Codex Meter registers the current executable path in the Windows Run registry key for your user account. Turn it off before moving or deleting the executable.
@@ -74,3 +76,7 @@ Tests use synthetic data in temporary directories. Keep `Cargo.lock` under versi
 The following technical notes are in Japanese.
 
 [Log format](docs/log-format.md) · [Architecture and limitations](docs/architecture.md) · [Performance measurements](docs/performance.md)
+
+## License
+
+Codex Meter source code is available under the [MIT License](LICENSE).

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+
 use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
 use tiny_skia::*;
 fn rgb(c: u32, a: u8) -> Color {
@@ -40,6 +42,7 @@ fn stroke(w: f32) -> Stroke {
     }
 }
 pub fn ring(idx: usize, value: f64, light: bool) -> Image {
+    // カウントダウンだけが変わったときは、各リングの描画済み画像を再利用する。
     thread_local! {static CACHE:std::cell::RefCell<[(f64,bool,Image);2]>=Default::default();}
     CACHE.with_borrow_mut(|cache| {
         let (v, l, image) = &mut cache[idx];

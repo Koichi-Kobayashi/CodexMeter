@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+
 export global Theme { pure callback dial(int,float,bool) -> image;
  in property <bool> jp: true;
  in property <bool> light;
@@ -12,6 +14,18 @@ export global Theme { pure callback dial(int,float,bool) -> image;
 }
 component T inherits Text {
  color: Theme.ink; font-family:"Segoe UI"; font-size: 12px; vertical-alignment:center; overflow:elide; wrap:no-wrap;
+}
+// カンマや数字の幅を実際のフォントで測り、列からはみ出すときだけ縮小する。
+component CountText inherits T {
+    in property <length> max-size;
+    font-size: max(9px, root.max-size * min(1, (root.width - 5px) / max(1px, measure.preferred-width)));
+    measure := T {
+        visible: false;
+        text: root.text;
+        font-size: root.max-size;
+        font-weight: root.font-weight;
+        overflow: clip;
+    }
 }
 component Icon inherits T {font-family:"Segoe Fluent Icons";font-size:14px;color:Theme.sub;horizontal-alignment:center;}
 component Btn inherits Rectangle{
@@ -62,7 +76,7 @@ export component Meter inherits Window {
  in property <[string]> stats;
  in property <[string]> days;in property <[string]> hints;
  in property <[string]> ticks;
- in property <string> total; in property <int> total-len;
+ in property <string> total;
  in property <string> change;
  in property <string> project;
  in property <string> model;
@@ -90,7 +104,7 @@ export component Meter inherits Window {
  Rule{x:16px;y:172px;width:428px;}
  Icon{x:23px;y:188px;width:21px;height:20px;text:"\u{e81e}";font-size:17px;color:Theme.light ? #6950bd : #bba7ff;}
  T{x:45px;y:186px;height:21px;text:Theme.jp ? "本日のトークン使用量":"Today's tokens";color:Theme.sub;font-size:11px;}
- T{x:22px;y:207px;width:132px;height:47px;font-weight:700;font-size:root.total-len>7 ? 21px : (root.total-len>5 ? 27px : 35px);text:root.total;}
+ CountText{x:22px;y:207px;width:128px;height:47px;font-weight:700;max-size:35px;text:root.total;}
  T{x:24px;y:255px;width:125px;height:20px;text:root.change;color:Theme.green;font-size:11px;font-weight:600;}
  Image{x:151px;y:191px;width:260px;height:75px;source:root.chart;image-fit:fill;}
  for d[i] in root.days:T{x:143px + 40px*i;y:267px;width:38px;height:19px;text:d;horizontal-alignment:center;font-size:9px;color:Theme.sub;}
@@ -101,14 +115,14 @@ export component Meter inherits Window {
  HorizontalLayout{y:0px;height:15px;alignment:center;spacing:5px;
  Icon {text:["\u{e72a}","\u{e945}","\u{e950}","\u{eda2}","\u{e8a5}"][i];font-size:12px;}
  T {color:Theme.sub;text:Theme.jp ? ["入力","出力","推論","キャッシュ率","セッション"][i] : ["Input","Output","Reason","Cache","Sessions"][i];font-size:10px;}}
- T {y:15px;height:22px;text:stat;font-size:root.total-len>7 ? 11px : 16px;font-weight:600;horizontal-alignment:center;}
+ CountText {x:2px;y:15px;width:82px;height:22px;text:stat;max-size:16px;font-weight:600;horizontal-alignment:center;}
  }
  Rule{x:16px;y:344px;width:428px;}
  Tile{x:17px;y:355px;width:207px;height:45px;glyph:"\u{f158}";label:Theme.jp ? "現在のプロジェクト":"Latest project";val:root.project;}
  Tile{x:236px;y:355px;width:207px;height:45px;glyph:"\u{e950}";label:Theme.jp ? "モデル / 推論レベル":"Model / Effort";val:root.model;}
  Icon{x:423px;y:355px;height:45px;width:14px;text:"\u{e70d}";font-size:10px;}
  hit-main:=TouchArea{y:4px;height:398px;clicked=>{root.action(7);} mouse-cursor:pointer;}
- if hit-main.has-hover && hit-main.mouse-x>=150px && hit-main.mouse-x<=411px && hit-main.mouse-y>=185px && hit-main.mouse-y<265px && root.hints.length==7: Rectangle{x: min(275px,hit-main.mouse-x - 65px);y:169px;width:170px;height:27px;border-radius:7px;background:Theme.light ? #ffffff : #0e192f;border-width:1px;border-color:Theme.rule;T{horizontal-alignment:center;text:root.hints[max(0,min(6,round((hit-main.mouse-x - 162px)/40px)))];font-size:11px;}} T{x:20px;y:403px;width:398px;height:33px;horizontal-alignment:right;color:Theme.sub;font-size:11px;text:root.updated;}
+ if hit-main.has-hover && hit-main.mouse-x>=150px && hit-main.mouse-x<=411px && hit-main.mouse-y>=185px && hit-main.mouse-y<265px && root.hints.length==7: Rectangle{x: min(255px,hit-main.mouse-x - 80px);y:169px;width:194px;height:27px;border-radius:7px;background:Theme.light ? #ffffff : #0e192f;border-width:1px;border-color:Theme.rule;T{horizontal-alignment:center;text:root.hints[max(0,min(6,round((hit-main.mouse-x - 162px)/40px)))];font-size:11px;}} T{x:20px;y:403px;width:398px;height:33px;horizontal-alignment:right;color:Theme.sub;font-size:11px;text:root.updated;}
  Btn{x:419px;y:405px;glyph:"\u{e72c}";go=>{root.action(8);}}
  }
 
@@ -128,8 +142,8 @@ in property <image> mini-chart;
  Rule{x:19px;y:33px;width:462px;}
  Rectangle{x:494px;y:4px;width:1px;height:60px;background:Theme.rule;}
  T{x:510px;y:0;height:22px;text:Theme.jp ? "本日のトークン":"Today's tokens";font-weight:600;color:Theme.sub;}
- T{x:509px;y:20px;width:91px;height:40px;text:root.total;font-size:root.total-len>7 ? 14px : (root.total-len>5 ? 19px : 25px);font-weight:700;}
- Image{x:597px;y:8px;width:88px;height:48px;source:root.mini-chart;image-fit:fill;}
+ CountText{x:509px;y:20px;width:100px;height:40px;text:root.total;max-size:25px;font-weight:700;}
+ Image{x:608px;y:8px;width:77px;height:48px;source:root.mini-chart;image-fit:fill;}
  TouchArea{clicked=>{root.action(7);}}
  }
 }
@@ -199,12 +213,12 @@ export component Details inherits Window {
          font-size: 15px;
          font-weight: 600;
      }
-     T {
+     CountText {
          x: 333px; width: 345px;
          horizontal-alignment: right;
          text: root.headline;
          color: Theme.blue;
-         font-size: 13px;
+         max-size: 13px;
          font-weight: 600;
      }
      Btn {
@@ -234,7 +248,7 @@ export component Details inherits Window {
  Rectangle{x:24px;y:186px;width:134px;height:455px;background:Theme.tile;border-radius:10px;
  for g[i] in root.groups:Chip{x:6px;y:7px + 40px*i;width:122px;height:35px;name:g;selected:root.group==i;accept=>{root.group=i;root.refresh();}}
  }
- T{x:176px;y:185px;width:586px;height:22px;text:root.summary;font-size:11px;color:Theme.sub;}
+ CountText{x:176px;y:185px;width:586px;height:22px;text:root.summary;max-size:11px;color:Theme.sub;}
  Rectangle{x:175px;y:214px;width:590px;height:155px;background:Theme.tile;border-radius:10px;
  Image{x:8px;y:6px;width:574px;height:142px;image-fit:fill;source:root.graph;}
  hover:=TouchArea{x:8px;width:574px;}
@@ -248,9 +262,9 @@ export component Details inherits Window {
  }
  ListView{x:175px;y:380px;width:590px;height:263px;
  for r in root.entries:Rectangle{height:47px;width:578px;
- T{x:6px;y:0;height:23px;width:446px;text:r.label;font-weight:600;}
- T{x:446px;y:0;height:23px;width:126px;horizontal-alignment:right;text:r.val;color:Theme.blue;font-weight:600;}
- T{x:6px;y:20px;height:17px;width:562px;text:r.detail;color:Theme.sub;font-size:10px;}
+ T{x:6px;y:0;height:23px;width:397px;text:r.label;font-weight:600;}
+ CountText{x:405px;y:0;height:23px;width:167px;max-size:12px;horizontal-alignment:right;text:r.val;color:Theme.blue;font-weight:600;}
+ CountText{x:6px;y:20px;height:17px;width:562px;text:r.detail;color:Theme.sub;max-size:10px;}
  Rectangle{x:5px;y:40px;height:2px;width:566px;background:Theme.tile;Rectangle{x:0;width:parent.width*r.fraction;background:@linear-gradient(90deg,#508bff,#ac87fa);}}
  }}
  T{x:24px;y:648px;height:20px;color:Theme.sub;font-size:10px;text:Theme.jp ? "アカウントはログの作成者情報で区別します。識別できない場合は最新スレッドのみ。ChatGPT の消費内訳は取得不可です。" : "Scoped by log creator. Unknown account: latest thread only. ChatGPT consumption breakdown unavailable.";}

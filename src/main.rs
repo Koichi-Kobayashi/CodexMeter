@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod art;
 mod codex;
@@ -69,6 +71,7 @@ fn gauges(ui: &Meter, s: &Snapshot) {
         }
         .into(),
     );
+    // 秒ごとの更新でもモデルを維持し、変化した枠だけを再描画する。
     let model = ui.get_gauges();
     if model.row_count() == 2 {
         for (i, g) in gs.into_iter().enumerate() {
@@ -158,13 +161,15 @@ fn render(ui: &Meter, s: &Snapshot) {
     ));
     ui.set_hints(strings(s.days.iter().enumerate().map(|(i, v)| {
         format!(
-            "{}   {v} tokens",
-            (today - Days::new(6 - i as u64)).format("%m/%d")
+            "{}   {} tokens",
+            (today - Days::new(6 - i as u64)).format("%m/%d"),
+            grouped(*v)
         )
     })));
     let peak = *s.days.iter().max().unwrap_or(&0) as f64;
     let unit = 10f64.powf((peak.max(4.) / 4.).log10().floor());
     let max = (peak.max(4.) / 4. / unit).ceil() * unit * 4.;
+    // 軸は幅が限られるため常に短縮し、正確な値はホバー時に表示する。
     ui.set_ticks(strings(
         (0..=4)
             .rev()
@@ -178,7 +183,7 @@ fn render(ui: &Meter, s: &Snapshot) {
         light,
         false,
     ));
-    ui.set_total_len(ui.get_total().len() as i32);
+
     ui.set_mini_chart(art::chart(
         &s.days.map(|v| v as f64),
         max,

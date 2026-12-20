@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+
 use crate::codex::*;
 use chrono::{DateTime, Local, NaiveDate};
 
@@ -15,9 +17,25 @@ pub fn local(at: i64) -> DateTime<Local> {
         .unwrap_or_default()
         .with_timezone(&Local)
 }
+/// 整数のまま3桁ずつ区切る。大きな累計でも浮動小数点への変換による丸めを避ける。
+pub fn grouped(n: i64) -> String {
+    let digits = n.unsigned_abs().to_string();
+    let mut result = String::with_capacity(digits.len() + digits.len() / 3 + 1);
+    if n < 0 {
+        result.push('-');
+    }
+    for (i, digit) in digits.bytes().enumerate() {
+        if i != 0 && (digits.len() - i).is_multiple_of(3) {
+            result.push(',');
+        }
+        result.push(char::from(digit));
+    }
+    result
+}
+
 pub fn number(n: i64, exact: bool) -> String {
     if exact {
-        return n.to_string();
+        return grouped(n);
     }
     for (d, s) in [(1_000_000_000, "B"), (1_000_000, "M"), (1_000, "K")] {
         if n >= d {
@@ -91,6 +109,7 @@ pub fn start(mut config: Config, send: impl Fn(Reply) + Send + 'static) -> Sende
     let (tx, rx) = mpsc::channel();
     let wake = tx.clone();
     std::thread::spawn(move || {
+        // 詳細画面を閉じたら履歴クエリを止め、常駐表示に必要な集計だけを続ける。
         let mut filter = None;
         'open: loop {
             let root = config.home();
@@ -117,6 +136,7 @@ pub fn start(mut config: Config, send: impl Fn(Reply) + Send + 'static) -> Sende
             let mut query = false;
             let mut account = String::new();
             loop {
+                // 監視通知の取りこぼしを補う。再走査でも未変更ファイルの中身は読まない。
                 let full = Instant::now() >= next;
                 if full {
                     if let Some(w) = &mut watch {

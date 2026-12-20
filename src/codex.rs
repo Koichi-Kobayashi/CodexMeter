@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+
 use chrono::DateTime;
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
@@ -8,6 +10,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+/// 入力、キャッシュ済み入力、出力、推論、合計の順。キャッシュと推論はそれぞれ入力と出力の内数。
 #[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(from = "Fields")]
 pub struct Tokens(pub [i64; 5]);
@@ -128,9 +131,11 @@ pub fn hash(x: impl Hash) -> u64 {
     h.finish()
 }
 impl Cursor {
+    /// 同一スレッドで累計が繰り返されても、未集計の増分だけを返す。
     fn delta(&mut self, i: Info) -> Option<Tokens> {
         let last = i.last_token_usage.filter(|t| t.valid());
         let Some(current) = i.total_token_usage.filter(|t| t.valid()) else {
+            // 差分だけの行を計上したら基準も進め、次の累計との差に二重に含めない。
             if let Some(t) = last
                 && let Some(p) = &mut self.previous
             {
@@ -142,12 +147,14 @@ impl Cursor {
         };
         let prev = self.previous.replace(current.0);
         let Some(prev) = prev else {
+            // 再開時の最初の累計には、ログ開始前の利用分が含まれることがある。
             return last.or(Some(current));
         };
         if current.0 == prev {
             return None;
         }
         let diff = Tokens(std::array::from_fn(|n| current.0[n] - prev[n]));
+        // カウンターが巻き戻った場合は、記録された直近の使用量だけを採用する。
         if diff.valid() { Some(diff) } else { last }
     }
     pub fn ingest(&mut self, line: &[u8]) -> serde_json::Result<Option<Event>> {
@@ -164,6 +171,7 @@ impl Cursor {
                         self.project.clear()
                     }
                     self.thread = thread;
+                    // 子スレッドは親とセッションIDを共有するが、累計カウンターは別々。
                     self.session = p.session_id.unwrap_or_else(|| self.thread.clone());
                     self.account = match p.creator_account_id {
                         Some(a) if !a.is_empty() => {
@@ -222,6 +230,7 @@ impl Cursor {
     }
 }
 
+/// 切り詰め後に元の長さを超えて追記された場合も、読み取り位置直前のデータで検出する。
 fn anchor(f: &mut File, offset: u64) -> io::Result<u64> {
     let mut b = [0u8; 96];
     let n = offset.min(96) as usize;
@@ -241,6 +250,7 @@ pub fn tail(path: &Path, prev: &Cursor, mut emit: impl FnMut(Event)) -> io::Resu
     loop {
         line.clear();
         let n = rd.read_until(b'\n', &mut line)?;
+        // 書きかけの最終行は次回も先頭から読めるよう、改行を確認してから位置を進める。
         if n == 0 || line.last() != Some(&b'\n') {
             break;
         }

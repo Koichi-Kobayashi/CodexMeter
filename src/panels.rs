@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+
 use super::*;
 use chrono::{DateTime, Datelike, NaiveDate};
 use std::sync::mpsc::Sender;
@@ -79,6 +81,7 @@ pub fn details(tx: &Sender<Request>) {
     update_limits();
 }
 pub fn report(f: Filter, r: Report) {
+    // 期間を切り替えた後に、古いクエリの結果で表示を上書きしない。
     if !FILTER.with_borrow(|x| x.as_ref() == Some(&f)) {
         return;
     }
@@ -91,12 +94,12 @@ pub fn report(f: Filter, r: Report) {
                     .map(|v| format!("{v:.1}%"))
                     .unwrap_or_else(|| "—".into())
             };
-            let fmt = |x| number(x, c.exact);
+            // 詳細画面はウィジェットの省略設定にかかわらず全桁を表示する。
             d.set_headline(
                 format!(
                     "{} tokens    ·    {} {}    ·    {} {}",
-                    fmt(t),
-                    r.count,
+                    grouped(t),
+                    grouped(r.count as i64),
                     if c.jp { "セッション" } else { "sessions" },
                     if c.jp { "キャッシュ" } else { "cache" },
                     hit(r.total)
@@ -112,7 +115,7 @@ pub fn report(f: Filter, r: Report) {
                 labels
                     .iter()
                     .zip(v)
-                    .map(|(k, n)| format!("{k} {}", fmt(n)))
+                    .map(|(k, n)| format!("{k} {}", grouped(n)))
                     .collect::<Vec<_>>()
                     .join("   ")
             };
@@ -135,7 +138,7 @@ pub fn report(f: Filter, r: Report) {
                         val: match f.group {
                             8 => hit(t),
                             9.. => format!("{v:.1}%"),
-                            _ => format!("{n} tokens"),
+                            _ => format!("{} tokens", grouped(n)),
                         }
                         .into(),
                         detail: if f.group >= 9 {
@@ -158,7 +161,7 @@ fn present(d: &Preferences, c: &Config) {
     let jp = c.jp;
     d.global::<Theme>().set_jp(jp);
     d.global::<Theme>().set_light(c.light());
-    d.set_labels(names(if jp{"言語|テーマ|コンパクト|最前面|クリック透過|位置固定|タスクバー|ログオン時に起動|不透明度|閉じる動作|数値を省略しない|12時間制|利用枠通知|位置をリセット"}else{"Language|Theme|Compact|Always on top|Click through|Lock position|Taskbar|Start at login|Opacity|On close|Exact values|12-hour clock|Alerts|Reset position"}));
+    d.set_labels(names(if jp{"言語|テーマ|コンパクト|最前面|クリック透過|位置固定|タスクバー|ログオン時に起動|不透明度|閉じる動作|ウィジェットの数値|12時間制|利用枠通知|位置をリセット"}else{"Language|Theme|Compact|Always on top|Click through|Lock position|Taskbar|Start at login|Opacity|On close|Widget numbers|12-hour clock|Alerts|Reset position"}));
     let theme = if jp {
         ["自動", "ダーク", "ライト"]
     } else {
@@ -189,7 +192,7 @@ fn present(d: &Preferences, c: &Config) {
             "Hide"
         }
         .to_string(),
-        flag(c.exact),
+        if c.exact { "1,234,567" } else { "1.23M" }.into(),
         flag(c.clock12),
         flag(c.alerts),
         if jp { "右下へ" } else { "Reset" }.into(),

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+
 use super::{codex::*, settings::Config, storage::*, usage::*};
 use chrono::{FixedOffset, Local, TimeZone};
 use serde_json::json;
@@ -258,4 +260,29 @@ fn notification_once() {
     ));
     assert_eq!(db.notices(&s, &Config::default()).unwrap().len(), 1);
     assert!(db.notices(&s, &Config::default()).unwrap().is_empty())
+}
+
+#[test]
+fn grouped_counts_preserve_every_digit() {
+    for (n, expected) in [
+        (0, "0"),
+        (999, "999"),
+        (1_000, "1,000"),
+        (12_345, "12,345"),
+        (123_456, "123,456"),
+        (1_280_000, "1,280,000"),
+        (i64::MAX, "9,223,372,036,854,775,807"),
+        (i64::MIN, "-9,223,372,036,854,775,808"),
+    ] {
+        assert_eq!(grouped(n), expected);
+        assert_eq!(number(n, true), expected);
+    }
+}
+
+#[test]
+fn widget_format_defaults_to_grouping_and_respects_saved_preference() {
+    let defaults: Config = toml::from_str("").unwrap();
+    assert_eq!(number(1_280_000, defaults.exact), "1,280,000");
+    let saved: Config = toml::from_str("exact = false").unwrap();
+    assert_eq!(number(1_280_000, saved.exact), "1.28M");
 }

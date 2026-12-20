@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+
 fn main() {
     slint_build::compile("ui/main.slint").unwrap();
     let mut ico = vec![0, 0, 1, 0, 1, 0, 32, 32, 0, 0, 1, 0, 32, 0];

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+
 use crate::{Meter, settings::Config};
 use slint::ComponentHandle;
 use std::{

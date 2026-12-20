@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+
 use crate::{codex::*, usage::*};
 use chrono::{Days, Local, NaiveDate};
 use rusqlite::{Connection, OptionalExtension, params};
@@ -45,6 +47,7 @@ impl Db {
         if c.offset == next.offset && c.anchor == next.anchor {
             return Ok(0);
         }
+        // 読み取り位置とイベントを同時に確定し、中断後の取りこぼしを防ぐ。
         let tx = self.0.transaction()?;
         let mut changes = 0;
         {
@@ -79,6 +82,7 @@ impl Db {
     pub fn summary(&self, today: NaiveDate) -> Result<Snapshot> {
         let mut s = Snapshot::default();
         let Some(e)=self.0.query_row("SELECT account,thread,at,session,project,model,effort FROM events ORDER BY at DESC LIMIT 1",[],|r|Ok(Event{account:r.get(0)?,thread:r.get(1)?,at:r.get(2)?,session:r.get(3)?,project:r.get(4)?,model:r.get(5)?,effort:r.get(6)?,..Default::default()})).optional()? else{return Ok(s)};
+        // primary / secondary の並びに頼らず、識別子と期間で各枠の最新記録を選ぶ。
         for (i, m) in [300, 10080].iter().enumerate() {
             s.windows[i]=self.0.query_row("SELECT at,used,reset FROM limits WHERE account=? AND kind='codex' AND minutes=? ORDER BY at DESC LIMIT 1",params![e.account,m],|r|Ok((r.get(0)?,Limit{used_percent:r.get(1)?,window_minutes:*m,resets_at:r.get(2)?}))).optional()?;
         }
@@ -109,6 +113,7 @@ impl Db {
         let mut out = Report::default();
         let mut groups = std::collections::BTreeMap::<String, Tokens>::new();
         let mut sessions = HashSet::new();
+        // UTCで前後1日を余分に取得し、現地日付で絞り込む。夏時間の切り替え日も対象に含む。
         let from = f
             .from
             .and_hms_opt(0, 0, 0)

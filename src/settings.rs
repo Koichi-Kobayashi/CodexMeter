@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: MIT
+
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use windows_sys::Win32::{
@@ -37,7 +39,7 @@ impl Default for Config {
             opacity: 100,
             startup: false,
             close_exit: false,
-            exact: false,
+            exact: true,
             clock12: false,
             positions: [[i32::MIN; 2]; 2],
             root: String::new(),
@@ -102,6 +104,7 @@ impl Config {
     }
     pub fn write(&self, d: PathBuf) -> std::io::Result<()> {
         std::fs::create_dir_all(&d)?;
+        // 書き込みに失敗しても直前の設定が残るよう、同じディレクトリで置換する。
         let tmp = d.join("settings.new");
         std::fs::write(
             &tmp,

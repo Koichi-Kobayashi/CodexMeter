@@ -1,0 +1,40 @@
+# Cargo and local build products
+/target/
+**/target/
+*.pdb
+*.exe
+*.ilk
+*.exp
+*.obj
+*.rs.bk
+*.profraw
+*.profdata
+# Cargo.lock is intentionally tracked for this application.
+
+# Local settings, raw Codex data and derived indexes
+.codex/
+sessions/
+archived_sessions/
+*.jsonl
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+settings.toml
+settings.new
+*.log
+.env
+.env.*
+!.env.example
+
+# Local tools
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+Thumbs.db
+Desktop.ini
+.DS_Store

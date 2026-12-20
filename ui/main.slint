@@ -1,0 +1,228 @@
+export global Theme { pure callback dial(int,float,bool) -> image;
+ in property <bool> jp: true;
+ in property <bool> light;
+ in property <bool> motion: true;
+ out property <color> ink: light ? #142442 : #f7f9ff;
+ out property <color> sub: light ? #435879 : #c6d4ef;
+ out property <color> rule: light ? #b9cce5 : #486087;
+ out property <color> blue: light ? #2469cf : #9dcaff;
+ out property <color> green: light ? #008258 : #39ec9c;
+ out property <brush> bg: light ? @linear-gradient(145deg,#d9ebff,#f8fbff 48%,#e7efff) : @linear-gradient(143deg,#355481,#1e304f 25%,#171f33 62%,#1a2b4e);
+ out property <brush> tile: light ? #ffffff99 : #7899ed20;
+}
+component T inherits Text {
+ color: Theme.ink; font-family:"Segoe UI"; font-size: 12px; vertical-alignment:center; overflow:elide; wrap:no-wrap;
+}
+component Icon inherits T {font-family:"Segoe Fluent Icons";font-size:14px;color:Theme.sub;horizontal-alignment:center;}
+component Btn inherits Rectangle{
+ in property <string> glyph;
+ callback go();
+ width:28px;height:28px;border-radius:7px;
+ background:touch.pressed ? #769bf666 : touch.has-hover ? #8eb6ff33 : transparent;
+ animate background {duration: Theme.motion ? 110ms : 0ms;}
+ Icon {text:root.glyph;}
+ touch:=TouchArea {clicked=>{root.go();} mouse-cursor:pointer;}
+}
+component Rule inherits Rectangle {height:1px; background: @linear-gradient(90deg,transparent,Theme.rule 14%, Theme.rule 86%,transparent);}
+export struct Gauge {label:string,percent:string,until:string,value:float,valid:bool,warn:bool}
+component Ring inherits Rectangle {
+ in property <Gauge> data;in property <int> idx;private property <float> amount:root.data.value;animate amount {duration:Theme.motion ? 260ms : 0ms;easing:ease-out;}
+ width: 200px;height:164px;
+ Image {x:26px;y:0;width:148px;height:148px;source:Theme.dial(root.idx,root.amount,Theme.light);}
+ T {y:33px;height:21px;text:root.data.label;font-size:14px;font-weight:600;horizontal-alignment:center;}
+ HorizontalLayout {x:(parent.width - self.preferred-width)/2;y:49px;height:46px; width:self.preferred-width;alignment:center;
+ T {text:root.data.percent;font-size:root.data.valid ? (root.data.value != round(root.data.value) ? 31px : 38px) : 16px; font-weight:700;color:root.data.warn ? (Theme.light ? #a34714 : #ffc587) : Theme.ink;}
+ if root.data.valid : T {text:"%";font-size:22px;font-weight:600; vertical-alignment:bottom; height:40px;}
+ }
+ T {y:94px;height:18px;text:root.data.valid ? (Theme.jp ? "残り":"remaining") : "";color:Theme.sub;horizontal-alignment:center;}
+ HorizontalLayout {y:145px;height:18px;alignment:center;spacing:5px;
+ Icon {text:"\u{e917}";font-size:13px;}
+ T {text:Theme.jp?"リセットまで":"Resets in";font-size:10.5px;color:Theme.sub;}
+ T {text:root.data.until;font-size:13px;font-weight:600;}
+ }
+}
+component Tile inherits Rectangle{
+ in property <string> glyph;in property <string> label;in property <string> val;
+ border-radius:10px;border-width:1px;border-color:Theme.light ? #c4d7f4 : #88acff35;background:Theme.tile;
+ Icon {x:8px;width:27px;text:root.glyph;color:Theme.blue;font-size:20px;}
+ T {x:41px;y:5px;height:15px; text:root.label;font-size:10px;color:Theme.sub;}
+ T {x:41px;y:19px;height:22px;width:parent.width - 55px;text:root.val;font-size:13px;font-weight:600;}
+}
+export component Meter inherits Window {
+ title:"Codex Meter";no-frame:true;in property <float> reveal:1;
+ width:root.small ? 700px : 460px;height:root.small ? 136px : 490px;
+ background:Theme.bg;
+ in property <bool> small;
+ in property <bool> pin;
+ in property <string> status;
+ in property <bool> live;
+ in property <[Gauge]> gauges;
+ in property <[string]> stats;
+ in property <[string]> days;in property <[string]> hints;
+ in property <[string]> ticks;
+ in property <string> total; in property <int> total-len;
+ in property <string> change;
+ in property <string> project;
+ in property <string> model;
+ in property <string> updated;
+ in property <image> chart;
+ callback action(int);
+ Rectangle{border-width:1px;border-color: Theme.light ? #adcaed : #779bcc88;border-radius:9px;}
+ TouchArea {height:54px;pointer-event(ev)=>{if ev.kind==PointerEventKind.down && ev.button==PointerEventButton.left {root.action(1);}}}
+ Rectangle{x:21px;y:14px;width:33px;height:33px;border-radius:9px;border-width:1px;border-color:#b4dfff44;background:@linear-gradient(155deg,#5879ab,#203e91);
+ T{text:root.small ? ">_":"</>";font-weight:600;font-size:16px;horizontal-alignment:center;color:#eef4ff;}
+ }
+ T{x:67px;y:10px;height:39px;width:158px;text:"Codex Meter";font-weight:700;font-size:20px;}
+ Rectangle{x:root.small ? 216px : 268px;y:19px;width:62px;height:22px;border-radius:11px;background: root.small ? #0ba77833 : transparent;
+ Rectangle{x:4px;y:7px;width:8px;height:8px;border-radius:4px;background:root.live?Theme.green:#edab5e;drop-shadow-blur:6px;drop-shadow-color:self.background;}
+ T{x:18px;font-weight:600;color:root.live ? Theme.green : Theme.sub;text:root.status;font-size:11px;}
+ }
+ if root.small: Btn{x:584px;y:15px;glyph:root.pin ? "\u{e77a}":"\u{e718}";go=>{root.action(6);}}
+ Btn{x:root.small ? 615px : 334px;y:15px;glyph:"\u{e713}";go=>{root.action(2);}}
+ Btn{x:root.small ? 648px : 366px;y:15px;glyph:root.small ? "\u{e740}" : "\u{e73f}";go=>{root.action(3);}}
+ if !root.small: Btn{x:398px;y:15px;glyph:"\u{e921}";go=>{root.action(4);}}
+ if !root.small: Btn{x:427px;y:15px;glyph:"\u{e8bb}";go=>{root.action(5);}}
+ if !root.small: Rectangle{y:51px;height:439px;opacity:root.reveal;
+ for g[i] in root.gauges: Ring{y:0px;x:27px + i*206px;data:g;idx:i;}
+ Rectangle{x:230px;y:35px;width:1px;height:92px;background:Theme.rule;}
+ Rule{x:16px;y:172px;width:428px;}
+ Icon{x:23px;y:188px;width:21px;height:20px;text:"\u{e81e}";font-size:17px;color:Theme.light ? #6950bd : #bba7ff;}
+ T{x:45px;y:186px;height:21px;text:Theme.jp ? "本日のトークン使用量":"Today's tokens";color:Theme.sub;font-size:11px;}
+ T{x:22px;y:207px;width:132px;height:47px;font-weight:700;font-size:root.total-len>7 ? 21px : (root.total-len>5 ? 27px : 35px);text:root.total;}
+ T{x:24px;y:255px;width:125px;height:20px;text:root.change;color:Theme.green;font-size:11px;font-weight:600;}
+ Image{x:151px;y:191px;width:260px;height:75px;source:root.chart;image-fit:fill;}
+ for d[i] in root.days:T{x:143px + 40px*i;y:267px;width:38px;height:19px;text:d;horizontal-alignment:center;font-size:9px;color:Theme.sub;}
+ for t[i] in root.ticks:T{x:414px;y:186px + 17px*i;width:42px;height:15px;text:t;font-size:9px;color:Theme.sub;}
+ Rule{x:16px;y:289px;width:428px;}
+ for stat[i] in root.stats:Rectangle{x:15px + 86px*i;y:299px;width:86px;height:36px;
+ if i>0: Rectangle{x:0px;y:0px;width:1px;height:36px;background:Theme.rule;}
+ HorizontalLayout{y:0px;height:15px;alignment:center;spacing:5px;
+ Icon {text:["\u{e72a}","\u{e945}","\u{e950}","\u{eda2}","\u{e8a5}"][i];font-size:12px;}
+ T {color:Theme.sub;text:Theme.jp ? ["入力","出力","推論","キャッシュ率","セッション"][i] : ["Input","Output","Reason","Cache","Sessions"][i];font-size:10px;}}
+ T {y:15px;height:22px;text:stat;font-size:root.total-len>7 ? 11px : 16px;font-weight:600;horizontal-alignment:center;}
+ }
+ Rule{x:16px;y:344px;width:428px;}
+ Tile{x:17px;y:355px;width:207px;height:45px;glyph:"\u{f158}";label:Theme.jp ? "現在のプロジェクト":"Latest project";val:root.project;}
+ Tile{x:236px;y:355px;width:207px;height:45px;glyph:"\u{e950}";label:Theme.jp ? "モデル / 推論レベル":"Model / Effort";val:root.model;}
+ Icon{x:423px;y:355px;height:45px;width:14px;text:"\u{e70d}";font-size:10px;}
+ hit-main:=TouchArea{y:4px;height:398px;clicked=>{root.action(7);} mouse-cursor:pointer;}
+ if hit-main.has-hover && hit-main.mouse-x>=150px && hit-main.mouse-x<=411px && hit-main.mouse-y>=185px && hit-main.mouse-y<265px && root.hints.length==7: Rectangle{x: min(275px,hit-main.mouse-x - 65px);y:169px;width:170px;height:27px;border-radius:7px;background:Theme.light ? #ffffff : #0e192f;border-width:1px;border-color:Theme.rule;T{horizontal-alignment:center;text:root.hints[max(0,min(6,round((hit-main.mouse-x - 162px)/40px)))];font-size:11px;}} T{x:20px;y:403px;width:398px;height:33px;horizontal-alignment:right;color:Theme.sub;font-size:11px;text:root.updated;}
+ Btn{x:419px;y:405px;glyph:"\u{e72c}";go=>{root.action(8);}}
+ }
+
+in property <image> mini-chart;
+ if root.small: Rectangle {y:55px;opacity:root.reveal;
+ for g[i] in root.gauges: Rectangle{x:20px;y:35px*i;width:465px;height:32px;
+ T{x:0px;y:0px;width:62px;height:32px;font-size:15px;font-weight:600;horizontal-alignment:left;text:g.label;}
+ Rectangle{x:66px;y:9px;height:14px;width:168px;border-radius:7px;background:Theme.light ? #c7d9f1 : #31405c;
+ Rectangle{x:0px;y:0px;width:parent.width * g.value / 100;height:parent.height;border-radius:7px;background:i==0 ? @linear-gradient(180deg,#89e2ff,#28a6ff) : @linear-gradient(180deg,#d39cff,#9753fc);
+ animate width {duration: Theme.motion ? 240ms : 0ms;easing:ease-out;}}
+ }
+ T{x:246px;y:0px;height:32px;width:82px;horizontal-alignment:left;text:g.percent + (g.valid ? (Theme.jp ? "% 残り":"% left") : "");font-size:g.valid ? ((g.value>=100 || g.value!=round(g.value)) ? 13px : 15px) : 12px;font-weight:600;color:g.warn ? #f29b52 : Theme.ink;}
+ Rectangle{x:330px;y:7px;width:1px;height:18px;background:Theme.rule;}
+ Icon{x:339px;width:24px;text:"\u{e72c}";font-size:13px;}
+ T{x:365px;width:107px;font-size:10.5px;font-weight:600;color:Theme.sub;text:g.valid ? (g.until + (Theme.jp ? " でリセット":" to reset")) : "—";}
+ }
+ Rule{x:19px;y:33px;width:462px;}
+ Rectangle{x:494px;y:4px;width:1px;height:60px;background:Theme.rule;}
+ T{x:510px;y:0;height:22px;text:Theme.jp ? "本日のトークン":"Today's tokens";font-weight:600;color:Theme.sub;}
+ T{x:509px;y:20px;width:91px;height:40px;text:root.total;font-size:root.total-len>7 ? 14px : (root.total-len>5 ? 19px : 25px);font-weight:700;}
+ Image{x:597px;y:8px;width:88px;height:48px;source:root.mini-chart;image-fit:fill;}
+ TouchArea{clicked=>{root.action(7);}}
+ }
+}
+
+
+import { ListView } from "std-widgets.slint";
+component Chip inherits Rectangle{
+ in property <string> name;
+ in property <bool> selected;
+ callback accept();
+ height:30px; border-radius:7px;
+ background: hit.has-hover ? #6f9cff55 : selected ? (Theme.light ? #ccdeff : #355285) : Theme.tile;
+ animate background {duration:Theme.motion ? 100ms : 0ms;}
+ T{horizontal-alignment:center;font-size:12px;text:root.name;font-weight:root.selected ? 600 : 400;}
+ hit:=TouchArea{mouse-cursor:pointer;clicked=>{root.accept();}}
+}
+component Field inherits Rectangle{
+ in-out property <string> content;
+ height:30px;border-radius:6px;border-color:Theme.rule;border-width:1px;background:Theme.tile;
+ TextInput{x:7px;width:parent.width - 14px;text<=>root.content;color:Theme.ink;font-size:12px;vertical-alignment:center;single-line:true;}
+}
+export struct Row {label:string,val:string,detail:string,fraction:float}
+export component Details inherits Window {
+ title:"Codex Meter  ·  Usage";width:790px;height:665px;background:Theme.bg;
+ in property <[string]> ranges;
+ in property <[string]> groups;
+ in property <[Row]> entries;
+ in property <image> graph;
+ in property <[string]> limits;
+ in property <string> headline;
+ in property <string> summary;
+ in property <string> error;
+ in-out property <string> start-date;
+ in-out property <string> end-date;
+ in-out property <int> period:2;
+ in-out property <int> group:1;
+ callback refresh();
+ T{x:24px;y:12px;height:34px;font-weight:700;font-size:22px;text:Theme.jp ? "使用量の詳細" : "Usage insights";}
+ T{x:232px;y:12px;height:34px;width:533px;horizontal-alignment:right;text:root.headline;font-size:14px;color:Theme.blue;font-weight:600;}
+ for l[i] in root.limits:Rectangle{x:24px + 376px*i;y:55px;width:366px;height:62px;background:Theme.tile;border-radius:9px;
+ T{x:12px;width:345px;height:62px;text:l;wrap:word-wrap;font-size:11.5px;color:Theme.ink;}
+ }
+ for r[i] in root.ranges:Chip{x:24px + i*75px;y:129px;width:70px;name:r;selected:root.period==i;accept=>{root.period=i;root.refresh();}}
+ Field{x:480px;y:129px;width:103px;content<=>root.start-date;}
+ Field{x:589px;y:129px;width:103px;content<=>root.end-date;}
+ Chip{x:699px;y:129px;width:66px;name:Theme.jp?"適用":"Apply";accept=>{root.period=5;root.refresh();}}
+ Rectangle{x:24px;y:174px;width:134px;height:455px;background:Theme.tile;border-radius:10px;
+ for g[i] in root.groups:Chip{x:6px;y:7px + 40px*i;width:122px;height:35px;name:g;selected:root.group==i;accept=>{root.group=i;root.refresh();}}
+ }
+ T{x:176px;y:173px;width:586px;height:22px;text:root.summary;font-size:11px;color:Theme.sub;}
+ Rectangle{x:175px;y:202px;width:590px;height:155px;background:Theme.tile;border-radius:10px;
+ Image{x:8px;y:6px;width:574px;height:142px;image-fit:fill;source:root.graph;}
+ hover:=TouchArea{x:8px;width:574px;}
+ if root.entries.length==0:T{text:root.error=="" ? (Theme.jp ? "該当する記録はありません":"No records") : root.error;horizontal-alignment:center;}
+ if hover.has-hover && root.entries.length>0:Rectangle{
+ private property <int> idx:min(root.entries.length - 1,max(0,round((hover.mouse-x - 11px) / 552px * (root.entries.length - 1))));
+ x:min(302px,max(4px,hover.mouse-x - 120px));y:8px;width:280px;height:50px;border-radius:7px;background:Theme.light ? #ffffff : #0a162e;border-width:1px;border-color:Theme.rule;
+ T{x:10px;y:3px;height:21px;width:260px;text:root.entries[parent.idx].label;}
+ T{x:10px;y:24px;height:21px;width:260px;text:root.entries[parent.idx].val;color:Theme.blue;font-weight:600;}
+ }
+ }
+ ListView{x:175px;y:368px;width:590px;height:263px;
+ for r in root.entries:Rectangle{height:47px;width:578px;
+ T{x:6px;y:0;height:23px;width:446px;text:r.label;font-weight:600;}
+ T{x:446px;y:0;height:23px;width:126px;horizontal-alignment:right;text:r.val;color:Theme.blue;font-weight:600;}
+ T{x:6px;y:20px;height:17px;width:562px;text:r.detail;color:Theme.sub;font-size:10px;}
+ Rectangle{x:5px;y:40px;height:2px;width:566px;background:Theme.tile;Rectangle{x:0;width:parent.width*r.fraction;background:@linear-gradient(90deg,#508bff,#ac87fa);}}
+ }}
+ T{x:24px;y:636px;height:20px;color:Theme.sub;font-size:10px;text:Theme.jp ? "アカウントはログの作成者情報で区別します。識別できない場合は最新スレッドのみ。ChatGPT の消費内訳は取得不可です。" : "Scoped by log creator. Unknown account: latest thread only. ChatGPT consumption breakdown unavailable.";}
+}
+export component Preferences inherits Window{
+ title:"Codex Meter  ·  Settings";width:540px;height:543px;background:Theme.bg;
+ in property <[string]> labels;
+ in property <[string]> values;
+ in-out property <string> root-path;
+ in-out property <string> warn;
+ in-out property <string> danger;
+ in property <string> error;
+ callback pick(int);
+ callback save();
+ T{x:24px;y:14px;height:35px;text:Theme.jp ? "設定" : "Settings";font-size:22px;font-weight:700;}
+ for name[i] in root.labels:Rectangle{x:20px+254px*mod(i,2);y:62px+46px*floor(i/2);width:246px;height:40px;background:Theme.tile;border-radius:8px;
+ T{x:9px;width:136px;text:name;font-size:11.5px;}
+ Chip{x:142px;width:98px;name:root.values[i];selected:true;accept=>{root.pick(i);}}
+ }
+ T{x:23px;y:389px;height:28px;text:Theme.jp ? "通知の残量しきい値（%）     警告  /  危険" : "Remaining thresholds (%)     Warning  /  Critical";color:Theme.sub;}
+ Field{x:363px;y:389px;width:69px;content<=>root.warn;}
+ Field{x:440px;y:389px;width:72px;content<=>root.danger;}
+ T{x:23px;y:419px;height:25px;text:Theme.jp ? "Codex ホーム（空欄で自動検出）" : "Codex home (blank for auto-detection)";color:Theme.sub;}
+ Field{x:22px;y:446px;width:492px;content<=>root.root-path;}
+ T{x:23px;y:484px;height:38px;width:365px;text:root.error;color:Theme.sub;wrap:word-wrap;}
+ Chip{x:400px;y:490px;width:114px;selected:true;name:Theme.jp ? "保存" : "Save";accept=>{root.save();}}
+}
+
+
+
+
+

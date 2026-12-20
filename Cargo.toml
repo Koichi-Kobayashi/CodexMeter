@@ -1,0 +1,33 @@
+[package]
+name = "codex-meter"
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.100"
+build = "build.rs"
+
+[dependencies]
+slint = { version = "1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "software-renderer-systemfonts", "raw-window-handle-06"] }
+raw-window-handle = "0.6"
+serde = { version = "1", features = ["derive"] }
+serde_json = {version = "1", features = ["raw_value"]}
+notify = "9"
+rusqlite = {version = "0.44", features = ["bundled"]}
+toml = "1"
+chrono = {version="0.4",default-features=false,features=["clock","std"]}
+tiny-skia = {version="0.12",default-features=false,features=["std","simd"]}
+windows-sys = {version="0.61",features=["Win32_Foundation","Win32_UI_WindowsAndMessaging","Win32_UI_Shell","Win32_UI_Controls","Win32_UI_HiDpi","Win32_Graphics_Dwm","Win32_Graphics_Gdi","Win32_System_Threading","Win32_System_Registry","Win32_System_LibraryLoader","Win32_Globalization","Win32_Security","Win32_Storage_FileSystem"]}
+
+[build-dependencies]
+slint-build = "1.19.1"
+winresource = "0.1"
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = true
+

@@ -31,13 +31,80 @@ pub fn unique() -> bool {
         !h.is_null() && !exists
     }
 }
-pub fn hwnd(ui: &Meter) -> Option<HWND> {
+pub fn hwnd(ui: &impl ComponentHandle) -> Option<HWND> {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
     let wh = ui.window().window_handle();
     match wh.window_handle().ok()?.as_raw() {
         RawWindowHandle::Win32(h) => Some(h.hwnd.get() as HWND),
         _ => unreachable!(),
     }
+}
+fn app_icon_handle() -> HICON {
+    // Resource 1 is the shared application icon embedded by winresource.
+    unsafe { LoadIconW(GetModuleHandleW(null()), 1usize as _) }
+}
+
+/// Windows moves the frameless panel using the normal non-client drag loop.
+/// Scale to the actual client width so mixed monitor DPI and Slint overrides work.
+unsafe extern "system" fn details_proc(
+    h: HWND,
+    msg: u32,
+    w: usize,
+    l: isize,
+    id: usize,
+    _: usize,
+) -> isize {
+    unsafe {
+        if msg == WM_NCHITTEST {
+            let mut pt = POINT {
+                x: l as i16 as i32,
+                y: (l >> 16) as i16 as i32,
+            };
+            let mut client = RECT::default();
+            // Details is 790 DIP wide. The caption stops before the minimize button.
+            if ScreenToClient(h, &mut pt) != 0
+                && GetClientRect(h, &mut client) != 0
+                && (0..client.right * 692 / 790).contains(&pt.x)
+                && (0..client.right * 58 / 790).contains(&pt.y)
+            {
+                return HTCAPTION as isize;
+            }
+        } else if msg == WM_NCDESTROY {
+            RemoveWindowSubclass(h, Some(details_proc), id);
+        }
+        DefSubclassProc(h, msg, w, l)
+    }
+}
+
+pub fn decorate_details(panel: slint::Weak<crate::Details>) {
+    // Winit may create the HWND after show() returns. Apply the task switcher
+    // icon on each new HWND, including when a closed panel is opened again.
+    slint::Timer::single_shot(std::time::Duration::ZERO, move || {
+        let Some(d) = panel.upgrade() else { return };
+        if !d.window().is_visible() {
+            return;
+        }
+        let Some(h) = hwnd(&d) else {
+            slint::Timer::single_shot(std::time::Duration::from_millis(16), move || {
+                decorate_details(panel)
+            });
+            return;
+        };
+        let icon = app_icon_handle();
+        unsafe {
+            SetWindowSubclass(h, Some(details_proc), 2, 0);
+            if !icon.is_null() {
+                SendMessageW(h, WM_SETICON, ICON_BIG as usize, icon as isize);
+            }
+            let corner = DWMWCP_ROUND;
+            DwmSetWindowAttribute(
+                h,
+                DWMWA_WINDOW_CORNER_PREFERENCE as _,
+                (&raw const corner).cast(),
+                4,
+            );
+        }
+    });
 }
 fn issue(code: i32) {
     if code != 0 {
@@ -99,7 +166,7 @@ pub fn install(ui: &Meter) -> bool {
         let mut d = tray_data(h);
         d.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
         d.uCallbackMessage = TRAY;
-        d.hIcon = LoadIconW(GetModuleHandleW(null()), 1usize as _);
+        d.hIcon = app_icon_handle();
         if d.hIcon.is_null() {
             d.hIcon = LoadIconW(null_mut(), IDI_APPLICATION)
         }

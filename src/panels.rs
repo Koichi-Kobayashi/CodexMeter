@@ -25,11 +25,33 @@ pub fn update_limits() {
  }));
  })
 }
+fn configure_title_bar(d: &Details) {
+    let pixels = slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(
+        include_bytes!(concat!(env!("OUT_DIR"), "/meter.rgba")),
+        32,
+        32,
+    );
+    d.set_app_icon(slint::Image::from_rgba8(pixels));
+    let window = d.as_weak();
+    d.on_minimize_panel(move || {
+        if let Some(d) = window.upgrade() {
+            d.window().set_minimized(true);
+        }
+    });
+    let window = d.as_weak();
+    d.on_close_panel(move || {
+        if let Some(d) = window.upgrade() {
+            d.window()
+                .dispatch_event(slint::platform::WindowEvent::CloseRequested);
+        }
+    });
+}
+
 pub fn details(tx: &Sender<Request>) {
     let c = PREF.with_borrow(Clone::clone);
     PANEL.with_borrow_mut(|p|{
  let d=p.get_or_insert_with(||{
- let d=Details::new().unwrap();let weak=d.as_weak();let send=tx.clone();
+ let d=Details::new().unwrap();configure_title_bar(&d);let weak=d.as_weak();let send=tx.clone();
  d.on_refresh(move||if let Some(d)=weak.upgrade(){
  let now=Local::now().date_naive();
  let (from,to)=match d.get_period(){
@@ -45,10 +67,14 @@ pub fn details(tx: &Sender<Request>) {
  });
  let stop=tx.clone();d.window().on_close_requested(move||{let _=stop.send(Request::Dismiss);FILTER.set(None);slint::CloseRequestResponse::HideWindow});
  d});
- d.global::<Theme>().set_jp(c.jp);d.global::<Theme>().set_light(c.light());
+ d.global::<Theme>().set_jp(c.jp);d.global::<Theme>().set_light(c.light());d.global::<Theme>().set_motion(settings::motion());
  d.set_ranges(names(if c.jp{"今日|昨日|過去7日|過去30日|今月|任意期間"}else{"Today|Yesterday|7 days|30 days|Month|Custom"}));
  d.set_groups(names(if c.jp{"時間別|日別|週別|月別|モデル|推論レベル|プロジェクト|セッション|キャッシュ率|5時間枠の消費率|週間枠の消費率"}else{"Hourly|Daily|Weekly|Monthly|Model|Effort|Project|Session|Cache hit|5h used|Weekly used"}));
- let _=d.show();d.invoke_refresh();
+ if d.show().is_ok() {
+     d.window().set_minimized(false);
+     win::decorate_details(d.as_weak());
+     d.invoke_refresh();
+ }
  });
     update_limits();
 }

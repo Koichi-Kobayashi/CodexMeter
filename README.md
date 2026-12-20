@@ -1,46 +1,52 @@
 # Codex Meter
 
-Windows 11 x64 用の常駐ウィジェットです。ローカルの Codex セッション履歴から、利用枠の残量、リセット時刻、トークンとキャッシュの使用状況を表示します。外部 API や認証ファイルは使いません。
+**English** · [日本語](README.ja.md)
 
-![通常モード](docs/images/normal.png)
+Codex Meter is a desktop widget for Windows 11 x64. It reads your local Codex session logs to show how much of your 5-hour and weekly allowances remains, when they reset, and how many tokens you use. It also tracks cache hit rates. The app runs locally without calling external APIs or reading authentication files.
 
-![コンパクトモード](docs/images/compact.png)
+![Full view with allowance rings and a seven-day token usage chart](docs/images/english.png)
 
-画像はテスト用の合成ログを読み込んだものです。
+![Compact view with horizontal bars and reset countdowns](docs/images/compacten.png)
 
-## 起動
+Both screenshots use synthetic session logs.
 
-配布用の `CodexMeter.exe` を任意のローカルフォルダーに置いて実行します。初回はウィジェットを表示してからバックグラウンドで履歴を取り込みます。多重起動時は既存のウィンドウを表示します。
+## Getting started
 
-| 操作 | 結果 |
+Place `CodexMeter.exe` in a local folder and run it. On first launch, the widget appears while Codex Meter imports your history in the background. Launching it again brings the existing window into view.
+
+| Action | What it does |
 |---|---|
-| 上部の余白をドラッグ | 移動。作業領域の端に近付けて離すと吸着 |
-| 右上の斜め矢印 | 通常とコンパクトの切り替え。位置はモード別に保存 |
-| 歯車 | 言語、テーマ、表示、常駐動作、通知、ログの場所などを変更して保存 |
-| ピン | コンパクトで最前面を切り替え |
-| リング、グラフ、カード、コンパクトのデータ行 | 詳細ウィンドウを開く |
-| グラフにマウスを置く | 対応する値を表示 |
-| 右下の更新 | ファイルの位置と追記を再確認 |
-| トレイの左クリック / 右クリック | 表示切り替え / メニュー。クリックスルー解除、位置リセット、終了もここから |
+| Drag an empty area in the header | Moves the widget. Release near the edge of the desktop work area to snap it into place. |
+| Click the diagonal arrows in the upper right | Switches between full and compact views. Each view remembers its own position. |
+| Click the gear | Opens settings for language, theme, window behavior, notifications, and the log location. Click **Save** to apply changes. |
+| Click the pin in compact view | Toggles **Always on top**. |
+| Click a ring, chart, card, or compact data row | Opens the usage details window. |
+| Hover over a chart | Shows the value at the pointer. |
+| Click the refresh icon in the lower right | Checks for new files and log entries. |
+| Left-click the system tray icon | Shows or hides the widget. |
+| Right-click the system tray icon | Opens the menu, where you can turn off click-through, reset the window position, or quit. |
 
-既定では閉じてもトレイに残ります。完全終了はトレイの「終了」を使ってください。自動起動は既定でオフです。オンにすると現在の EXE のパスをユーザー別の Windows Run キーに登録します。ファイルを移動・削除する前にオフにしてください。
+By default, closing the widget leaves Codex Meter running in the system tray. Choose **Quit** from the tray menu to exit completely.
 
-## ビルド方法
+**Start at login** is off by default. When you enable it, Codex Meter registers the current executable path in the Windows Run registry key for your user account. Turn it off before moving or deleting the executable.
 
-1. Windows 11 x64 に Visual Studio Build Tools の「C++ によるデスクトップ開発」をインストールします。MSVC x64、Windows SDK（rc.exe を含む）が必要です。
-2. [rustup](https://rustup.rs/) をインストールし、新しい PowerShell を開きます。Rust 1.100.1、Edition 2024 を使用します。初回はツールチェーンと依存ライブラリの取得に通信が必要です。
-3. Cargo.toml のあるフォルダーから実行します。
+## Building from source
+
+1. On Windows 11 x64, install Visual Studio Build Tools with the **Desktop development with C++** workload. Include the x64 MSVC compiler and the Windows SDK with `rc.exe`.
+2. Install [rustup](https://rustup.rs/) and open a new PowerShell window. The project uses Rust 1.100.1 and Edition 2024. The first build needs an internet connection to download the toolchain and dependencies.
+3. Open the repository folder containing `Cargo.toml` and run these commands.
 
 ```powershell
-Set-Location C:\Users\kobayashi\source\repos\CodexMeter
 rustup toolchain install 1.100.1-x86_64-pc-windows-msvc --profile minimal --component rustfmt --component clippy
 cargo build --release --locked
 .\target\release\codex-meter.exe
 ```
 
-出力先は通常 `target\release\codex-meter.exe` です。CARGO_TARGET_DIR が指定済みの場合はその配下の release に出力されます。Slint の UI、アイコンと SQLite はビルド時に組み込みます。開発中の起動は `cargo run` です。既存の常駐版を終了してから起動してください。
+Cargo writes the executable to `target\release\codex-meter.exe` by default. If you set `CARGO_TARGET_DIR`, look in its `release` subfolder. The executable includes the Slint UI, the app icon, and SQLite.
 
-### 品質確認
+For development, quit any running instance from the system tray, then use `cargo run`.
+
+### Quality checks
 
 ```powershell
 cargo fmt --check
@@ -49,15 +55,22 @@ cargo test
 cargo build --release
 ```
 
-テストは一時ディレクトリ内の合成データで実行します。Cargo.lock をバージョン管理に含めてください。
+Tests use synthetic data in temporary directories. Keep `Cargo.lock` under version control.
 
-## ログと保存場所
+## Logs and local storage
 
-- 「Codex ホーム」には sessions を含む親フォルダーを指定します。空欄では CODEX_HOME、続いて %USERPROFILE%\.codex を使います。
-- アプリの設定は %LOCALAPPDATA%\CodexMeter\settings.toml、インデックスは同じ場所の meter-*.sqlite です。CODEX_METER_DATA で分離できます。DB にはプロジェクトパスやセッション ID が入るため共有しないでください。
-- 再構築するには、トレイから完全終了し、該当する SQLite ファイルと付随する -wal / -shm を別の場所へ退避してから再起動します。ローカルログを変更する必要はありません。削除済みの元ログの情報や通知済みの記録は再構築されません。
-- 日本語・英語に対応。初期言語は Windows の表示言語が日本語なら日本語、それ以外は英語。時刻と集計の境界はローカル時間です。任意期間は YYYY-MM-DD で指定し、両端の日を含みます。
-- 最新イベントと同じ作者区分の記録のみ表示します。認証中のアカウントは確認しません。識別できない場合は最新スレッドだけに限定します。ログにない ChatGPT の内訳は表示できません。
-- 5時間枠・週間枠は残量です。15分より古い観測値やリセット予定を過ぎた値は更新待ちです。利用枠の推定回復は行いません。LIVE は両枠の記録が有効なことを示します。利用枠の消費率とトークン数は独立しています。
+- **Codex home** should point to the folder containing `sessions`. If you leave it blank, Codex Meter checks `CODEX_HOME` and falls back to `%USERPROFILE%\.codex`.
+- **Settings and index** are stored in `%LOCALAPPDATA%\CodexMeter` as `settings.toml` and `meter-*.sqlite`. Set `CODEX_METER_DATA` to use a separate data folder. Keep the database private because it contains project paths and session IDs.
+- **Rebuilding the index** requires quitting the app from the system tray. Move the relevant SQLite file and its `-wal` and `-shm` files to a backup folder, then restart the app. Leave the original logs in place. The rebuild cannot recover records from deleted logs or the history of notifications already sent.
 
-[ログ仕様](docs/log-format.md) ・ [設計と制約](docs/architecture.md) ・ [測定結果](docs/performance.md)
+## Reading the dashboard
+
+- **Language and dates.** Codex Meter starts in Japanese if the Windows display language is Japanese. Otherwise, it starts in English. Times and reporting periods use your local time zone. Enter custom dates as `YYYY-MM-DD`. Both dates are included.
+- **Account scope.** Codex Meter groups records by the creator information in the logs and displays the group associated with the latest event. It does not check which account is signed in. If the creator is unknown, it shows only the latest thread. A separate breakdown of ChatGPT usage is unavailable from these logs.
+- **Allowances.** The 5-hour and weekly indicators show the percentage remaining. **LIVE** means both readings are current. If a reading is more than 15 minutes old or its reset time has passed, the widget shows **Waiting** until a new reading arrives. Codex Meter never assumes an allowance has refilled or estimates it from token counts.
+
+## Further reading
+
+The following technical notes are in Japanese.
+
+[Log format](docs/log-format.md) · [Architecture and limitations](docs/architecture.md) · [Performance measurements](docs/performance.md)

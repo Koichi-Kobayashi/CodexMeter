@@ -48,13 +48,13 @@ fn app_icon_handle() -> HICON {
 
 /// Windows moves the frameless panel using the normal non-client drag loop.
 /// Scale to the actual client width so mixed monitor DPI and Slint overrides work.
-unsafe extern "system" fn details_proc(
+unsafe extern "system" fn panel_proc(
     h: HWND,
     msg: u32,
     w: usize,
     l: isize,
     id: usize,
-    _: usize,
+    width_dip: usize,
 ) -> isize {
     unsafe {
         if msg == WM_NCHITTEST {
@@ -63,22 +63,24 @@ unsafe extern "system" fn details_proc(
                 y: (l >> 16) as i16 as i32,
             };
             let mut client = RECT::default();
-            // Details is 790 DIP wide. The caption stops before the minimize button.
-            if ScreenToClient(h, &mut pt) != 0
+            // PanelWindow の右端 98 DIP は操作ボタンと余白に残す。
+            let width = width_dip as i32;
+            if width > 98
+                && ScreenToClient(h, &mut pt) != 0
                 && GetClientRect(h, &mut client) != 0
-                && (0..client.right * 692 / 790).contains(&pt.x)
-                && (0..client.right * 58 / 790).contains(&pt.y)
+                && (0..client.right * (width - 98) / width).contains(&pt.x)
+                && (0..client.right * 58 / width).contains(&pt.y)
             {
                 return HTCAPTION as isize;
             }
         } else if msg == WM_NCDESTROY {
-            RemoveWindowSubclass(h, Some(details_proc), id);
+            RemoveWindowSubclass(h, Some(panel_proc), id);
         }
         DefSubclassProc(h, msg, w, l)
     }
 }
 
-pub fn decorate_details(panel: slint::Weak<crate::Details>) {
+pub fn decorate_panel<T: ComponentHandle + 'static>(panel: slint::Weak<T>, width_dip: i32) {
     // Winit may create the HWND after show() returns. Apply the task switcher
     // icon on each new HWND, including when a closed panel is opened again.
     slint::Timer::single_shot(std::time::Duration::ZERO, move || {
@@ -88,13 +90,13 @@ pub fn decorate_details(panel: slint::Weak<crate::Details>) {
         }
         let Some(h) = hwnd(&d) else {
             slint::Timer::single_shot(std::time::Duration::from_millis(16), move || {
-                decorate_details(panel)
+                decorate_panel(panel, width_dip)
             });
             return;
         };
         let icon = app_icon_handle();
         unsafe {
-            SetWindowSubclass(h, Some(details_proc), 2, 0);
+            SetWindowSubclass(h, Some(panel_proc), 2, width_dip as usize);
             if !icon.is_null() {
                 SendMessageW(h, WM_SETICON, ICON_BIG as usize, icon as isize);
             }

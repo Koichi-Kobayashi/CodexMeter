@@ -166,30 +166,18 @@ component Field inherits Rectangle{
  TextInput{x:7px;width:parent.width - 14px;text<=>root.content;color:Theme.ink;font-size:12px;vertical-alignment:center;single-line:true;}
 }
 export struct Row {label:string,val:string,detail:string,fraction:float}
-export component Details inherits Window {
- title: "Codex Meter  ·  Usage";
- no-frame: true;
- width: 790px;
- height: 677px;
- background: Theme.bg;
+export global PanelActions {
  in property <image> app-icon;
- icon: root.app-icon;
-
  callback minimize-panel();
  callback close-panel();
- in property <[string]> ranges;
- in property <[string]> groups;
- in property <[Row]> entries;
- in property <image> graph;
- in property <[string]> limits;
- in property <string> headline;
- in property <string> summary;
- in property <string> error;
- in-out property <string> start-date;
- in-out property <string> end-date;
- in-out property <int> period:2;
- in-out property <int> group:1;
- callback refresh();
+}
+
+component PanelWindow inherits Window {
+ no-frame: true;
+ background: Theme.bg;
+ icon: PanelActions.app-icon;
+ in property <string> panel-title;
+ in property <string> panel-headline;
  Rectangle {
      border-radius: 9px;
      border-width: 1px;
@@ -199,7 +187,7 @@ export component Details inherits Window {
      x: 0; y: 0;
      // The native hit test leaves the two window buttons in the client area.
      height: 58px;
-     Image { x: 24px; y: 13px; width: 32px; height: 32px; source: root.app-icon; }
+     Image { x: 24px; y: 13px; width: 32px; height: 32px; source: PanelActions.app-icon; }
      T {
          x: 67px; width: 120px;
          text: "Codex Meter";
@@ -209,35 +197,58 @@ export component Details inherits Window {
      Rectangle { x: 191px; y: 19px; width: 1px; height: 20px; background: Theme.rule; }
      T {
          x: 207px; width: 125px;
-         text: Theme.jp ? "使用量の詳細" : "Usage insights";
+         text: root.panel-title;
          font-size: 15px;
          font-weight: 600;
      }
-     CountText {
-         x: 333px; width: 345px;
+     if root.panel-headline != "": CountText {
+         x: 333px; width: parent.width - 445px;
          horizontal-alignment: right;
-         text: root.headline;
+         text: root.panel-headline;
          color: Theme.blue;
          max-size: 13px;
          font-weight: 600;
      }
      Btn {
-         x: 698px; y: 13px; width: 36px; height: 32px;
+         x: parent.width - 92px; y: 13px; width: 36px; height: 32px;
          glyph: "\u{e921}";
          accessible-role: button;
          accessible-label: Theme.jp ? "最小化" : "Minimize";
-         go => { root.minimize-panel(); }
+         go => { PanelActions.minimize-panel(); }
      }
      Btn {
-         x: 738px; y: 13px; width: 36px; height: 32px;
+         x: parent.width - 52px; y: 13px; width: 36px; height: 32px;
          glyph: "\u{e8bb}";
          danger: true;
          accessible-role: button;
          accessible-label: Theme.jp ? "閉じる" : "Close";
-         go => { root.close-panel(); }
+         go => { PanelActions.close-panel(); }
      }
-     Rule { x: 16px; y: 57px; width: 758px; }
+     Rule { x: 16px; y: 57px; width: parent.width - 32px; }
  }
+ @children
+}
+
+export component Details inherits PanelWindow {
+ title: "Codex Meter  ·  Usage";
+ panel-title: Theme.jp ? "使用量の詳細" : "Usage insights";
+ width: 790px;
+ height: 677px;
+ out property <int> panel-width: root.width / 1px;
+ in property <string> headline;
+ panel-headline: root.headline;
+ in property <[string]> ranges;
+ in property <[string]> groups;
+ in property <[Row]> entries;
+ in property <image> graph;
+ in property <[string]> limits;
+ in property <string> summary;
+ in property <string> error;
+ in-out property <string> start-date;
+ in-out property <string> end-date;
+ in-out property <int> period:2;
+ in-out property <int> group:1;
+ callback refresh();
  for l[i] in root.limits:Rectangle{x:24px + 376px*i;y:67px;width:366px;height:62px;background:Theme.tile;border-radius:9px;
  T{x:12px;width:345px;height:62px;text:l;wrap:word-wrap;font-size:11.5px;color:Theme.ink;}
  }
@@ -269,8 +280,14 @@ export component Details inherits Window {
  }}
  T{x:24px;y:648px;height:20px;color:Theme.sub;font-size:10px;text:Theme.jp ? "アカウントはログの作成者情報で区別します。識別できない場合は最新スレッドのみ。ChatGPT の消費内訳は取得不可です。" : "Scoped by log creator. Unknown account: latest thread only. ChatGPT consumption breakdown unavailable.";}
 }
-export component Preferences inherits Window{
- title:"Codex Meter  ·  Settings";width:540px;height:543px;background:Theme.bg;
+export component Preferences inherits PanelWindow {
+ title: "Codex Meter  ·  Settings";
+ panel-title: Theme.jp ? "設定" : "Settings";
+ in property <string> app-version;
+ panel-headline: "v" + root.app-version;
+ width: 540px;
+ height: 548px;
+ out property <int> panel-width: root.width / 1px;
  in property <[string]> labels;
  in property <[string]> values;
  in-out property <string> root-path;
@@ -279,16 +296,15 @@ export component Preferences inherits Window{
  in property <string> error;
  callback pick(int);
  callback save();
- T{x:24px;y:14px;height:35px;text:Theme.jp ? "設定" : "Settings";font-size:22px;font-weight:700;}
- for name[i] in root.labels:Rectangle{x:20px+254px*mod(i,2);y:62px+46px*floor(i/2);width:246px;height:40px;background:Theme.tile;border-radius:8px;
+ for name[i] in root.labels:Rectangle{x:20px+254px*mod(i,2);y:67px+46px*floor(i/2);width:246px;height:40px;background:Theme.tile;border-radius:8px;
  T{x:9px;width:136px;text:name;font-size:11.5px;}
  Chip{x:142px;width:98px;name:root.values[i];selected:true;accept=>{root.pick(i);}}
  }
- T{x:23px;y:389px;height:28px;text:Theme.jp ? "通知の残量しきい値（%）     警告  /  危険" : "Remaining thresholds (%)     Warning  /  Critical";color:Theme.sub;}
- Field{x:363px;y:389px;width:69px;content<=>root.warn;}
- Field{x:440px;y:389px;width:72px;content<=>root.danger;}
- T{x:23px;y:419px;height:25px;text:Theme.jp ? "Codex ホーム（空欄で自動検出）" : "Codex home (blank for auto-detection)";color:Theme.sub;}
- Field{x:22px;y:446px;width:492px;content<=>root.root-path;}
- T{x:23px;y:484px;height:38px;width:365px;text:root.error;color:Theme.sub;wrap:word-wrap;}
- Chip{x:400px;y:490px;width:114px;selected:true;name:Theme.jp ? "保存" : "Save";accept=>{root.save();}}
+ T{x:23px;y:394px;height:28px;text:Theme.jp ? "通知の残量しきい値（%）     警告  /  危険" : "Remaining thresholds (%)     Warning  /  Critical";color:Theme.sub;}
+ Field{x:363px;y:394px;width:69px;content<=>root.warn;}
+ Field{x:440px;y:394px;width:72px;content<=>root.danger;}
+ T{x:23px;y:424px;height:25px;text:Theme.jp ? "Codex ホーム（空欄で自動検出）" : "Codex home (blank for auto-detection)";color:Theme.sub;}
+ Field{x:22px;y:451px;width:492px;content<=>root.root-path;}
+ T{x:23px;y:489px;height:38px;width:365px;text:root.error;color:Theme.sub;wrap:word-wrap;}
+ Chip{x:400px;y:495px;width:114px;selected:true;name:Theme.jp ? "保存" : "Save";accept=>{root.save();}}
 }
